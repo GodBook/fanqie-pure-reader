@@ -24,6 +24,8 @@ internal fun localNovelDocumentName(displayName: String?, mimeType: String?): St
     val original = displayName?.trim().orEmpty().ifEmpty { "book" }
     val extension = when {
         original.endsWith(".txt", ignoreCase = true) -> ".txt"
+        original.endsWith(".pdf", ignoreCase = true) -> ".pdf"
+        !original.contains('.') && mimeType == "application/pdf" -> ".pdf"
         original.endsWith(".epub", ignoreCase = true) -> ".epub"
         !original.contains('.') && mimeType == "text/plain" -> ".txt"
         !original.contains('.') && mimeType == "application/epub+zip" -> ".epub"
@@ -99,7 +101,7 @@ class LocalBookPickerPlugin : FlutterPlugin, ActivityAware,
             type = "*/*"
             putExtra(
                 Intent.EXTRA_MIME_TYPES,
-                arrayOf("text/plain", "application/epub+zip", "application/zip", "application/octet-stream"),
+                arrayOf("application/pdf", "text/plain", "application/epub+zip", "application/zip", "application/octet-stream"),
             )
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
@@ -142,6 +144,31 @@ class LocalBookPickerPlugin : FlutterPlugin, ActivityAware,
             if (cursor.moveToFirst()) cursor.getString(0) else null
         }
         val name = localNovelDocumentName(displayName, resolver.getType(uri))
+        if (name.endsWith(".pdf", ignoreCase = true)) {
+            // Keep large scans off the platform channel and Java heap.
+            val dir = java.io.File(appContext.cacheDir, "novel_pdf").apply { mkdirs() }
+            dir.listFiles()?.filter { it.lastModified() < System.currentTimeMillis() - 86400000L }?.forEach { it.delete() }
+            val file = java.io.File.createTempFile("pick_", ".pdf", dir)
+            try {
+                resolver.openInputStream(uri)?.use { input ->
+                    file.outputStream().buffered().use { out ->
+                        val buffer = ByteArray(65536)
+                        var total = 0L
+                        while (true) {
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            total += n
+                            require(total <= 512L * 1024 * 1024) { "PDF 文件不能超过 512 MB" }
+                            out.write(buffer, 0, n)
+                        }
+                    }
+                } ?: error("无法读取 PDF")
+                return mapOf("name" to name, "pdfPath" to file.absolutePath)
+            } catch (error: Exception) {
+                file.delete()
+                throw error
+            }
+        }
         val bytes = resolver.openInputStream(uri)?.use { input ->
             val output = ByteArrayOutputStream()
             val buffer = ByteArray(16 * 1024)

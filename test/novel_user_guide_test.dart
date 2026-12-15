@@ -57,7 +57,7 @@ Finder _detail(String id, String text) =>
     find.descendant(of: _section(id), matching: find.textContaining(text));
 
 void main() {
-  testWidgets('说明可展开，下载、备份和 AI 的关键边界可读', (tester) async {
+  testWidgets('说明可展开，下载、备份和 PDF 的关键边界可读', (tester) async {
     await tester.pumpWidget(_guideApp());
     await tester.pumpAndSettle();
     expect(find.text('使用说明'), findsOneWidget);
@@ -85,19 +85,8 @@ void main() {
     expect(_detail('backup', '本机快照位于应用内').hitTestable(), findsOneWidget);
     await _toggleSection(tester, 'backup');
 
-    await _toggleSection(tester, 'ai');
-    expect(_detail('ai', '小说 AI 默认关闭'), findsOneWidget);
-    expect(_detail('ai', '正文默认不发送'), findsOneWidget);
-    expect(_detail('ai', '检索范围不超过当前章'), findsOneWidget);
-    expect(_detail('ai', '先确认授权'), findsOneWidget);
-    expect(_detail('ai', '当前章包括尚未显示的部分'), findsOneWidget);
-    expect(_detail('ai', '当前章之后的章节不会纳入'), findsOneWidget);
-    expect(_detail('ai', '可能产生流量费用'), findsOneWidget);
-    expect(_detail('ai', '失败或未处理的章节可再次确认补录重试'), findsOneWidget);
-    expect(_detail('ai', '本次发送的章节与片段'), findsOneWidget);
-    expect(_detail('ai', '连接测试也可能产生费用'), findsOneWidget);
-    await _reach(tester, _detail('ai', '连接测试也可能产生费用'));
-    expect(_detail('ai', '连接测试也可能产生费用').hitTestable(), findsOneWidget);
+    await _toggleSection(tester, 'local');
+    expect(_detail('local', 'PDF'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
@@ -123,9 +112,8 @@ void main() {
         ('local', 'TXT 支持 UTF-8'),
         ('reports', '可切换月报和年报'),
         ('backup', '不包含下载正文、字体文件'),
-        ('ai', '正文默认不发送'),
         ('updates', '检查或下载失败时'),
-        ('faq', 'AI 无法回答'),
+        ('faq', '换机后找不到本地书'),
       ];
       for (final (id, excerpt) in sections) {
         await _toggleSection(tester, id);

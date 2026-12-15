@@ -14,21 +14,36 @@ Future<void> _importLocalNovel(BuildContext context) async {
     if (book == null) return;
     await ShelfStore.instance.add(book.toMediaItem());
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('已导入《${book.title}》 · ${book.chapters.length} 章'),
-          action: SnackBarAction(
-            label: '阅读',
-            onPressed: () => _readLocalNovel(context, book.toMediaItem()),
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            persist: false,
+            duration: const Duration(seconds: 3),
+            content: Text('已导入《${book.title}》 · ${book.extent}'),
+            action: SnackBarAction(
+              label: '阅读',
+              onPressed: () => _readLocalNovel(context, book.toMediaItem()),
+            ),
           ),
-        ),
+        );
+    }
+  } on PlatformException catch (error) {
+    if (context.mounted) {
+      _notice(
+        context,
+        error.message?.contains('512 MB') == true
+            ? 'PDF 文件不能超过 512 MB'
+            : '无法读取所选文件，请检查文件和访问权限',
       );
     }
   } catch (error) {
     if (context.mounted) {
       _notice(
         context,
-        error is FormatException ? error.message : '导入未完成，请重新选择 TXT 或 EPUB 文件',
+        error is FormatException
+            ? error.message
+            : '导入未完成，请重新选择 TXT、EPUB 或 PDF 文件',
       );
     }
   } finally {
@@ -42,6 +57,7 @@ Future<void> _readLocalNovel(
   int? index,
 }) async {
   try {
+    ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
     final store = ImportedBookStore.instance;
     final book = await store.book(item.id);
     if (book == null || book.chapters.isEmpty) {
@@ -53,6 +69,27 @@ Future<void> _readLocalNovel(
       throw const FormatException('本地目录中未找到原续读章节，进度已保留');
     }
     if (!context.mounted) return;
+    if (book.isPdf) {
+      if (!await File(book.pdfPath).exists()) {
+        throw const FormatException('PDF 副本不存在，请重新导入');
+      }
+      await prepareLocalPdf();
+      final preferences = await SharedPreferences.getInstance();
+      if (!context.mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => NovelPdfReader(
+            book: book,
+            preferences: preferences,
+            initialPage: ((index ?? position) + 1).clamp(
+              1,
+              book.chapters.length,
+            ),
+          ),
+        ),
+      );
+      return;
+    }
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => ReaderPage(
@@ -139,7 +176,7 @@ class _NovelLocalBooksState extends State<NovelLocalBooks> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Text(
-                  '支持 32 MB 以内 TXT / EPUB。TXT 支持 UTF-8、带标记的 UTF-16 和 GB18030。文件仅保存在本机，不访问小说接口；EPUB 按文本章节阅读。阅读备份不包含这些书文件。',
+                  '支持 PDF（512 MB 以内）、TXT / EPUB（32 MB 以内）。TXT 支持 UTF-8、带标记的 UTF-16 和 GB18030。文件仅保存在本机，不访问小说接口；EPUB 按文本章节阅读。阅读备份不包含这些书文件。',
                 ),
                 const SizedBox(height: 12),
                 FilledButton.icon(
@@ -189,7 +226,7 @@ class _NovelLocalBooksState extends State<NovelLocalBooks> {
                 return _BookRow(
                   book.toMediaItem(),
                   subtitle:
-                      '${book.format.toUpperCase()} · ${book.chapters.length} 章 · 本机文件',
+                      '${book.format.toUpperCase()} · ${book.extent} · 本机文件',
                   onTap: () => _readLocalNovel(context, book.toMediaItem()),
                   trailing: PopupMenuButton<String>(
                     tooltip: '管理本地书籍',

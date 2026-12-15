@@ -1315,7 +1315,7 @@ class _NovelDownloadsState extends State<NovelDownloads> {
             SliverToBoxAdapter(
               child: ListTile(
                 title: Text('已保存 ${books.length} 本'),
-                subtitle: const Text('清理只影响在线缓存；本地 TXT/EPUB 在本地书管理中处理'),
+                subtitle: const Text('清理只影响在线缓存；本地 TXT/EPUB/PDF 在本地书管理中处理'),
                 trailing: DropdownButton<String>(
                   value: _spaceSort,
                   underline: const SizedBox.shrink(),

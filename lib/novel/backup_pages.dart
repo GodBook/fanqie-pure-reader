@@ -174,7 +174,7 @@ class _NovelBackupPageState extends State<NovelBackupPage> {
           ),
         const SizedBox(height: 16),
         const Text(
-          '本地 TXT/EPUB 的书文件不包含在备份中。身份与进度会随阅读数据保存；换机后重新导入同一文件，可按内容指纹接回标注。请另存原文件；重新编辑过的文件会作为另一本书。',
+          '本地 TXT/EPUB/PDF 的书文件不包含在备份中。身份与进度会随阅读数据保存；换机后重新导入同一文件，可按内容指纹接回标注。请另存原文件；重新编辑过的文件会作为另一本书。',
         ),
       ],
     ),

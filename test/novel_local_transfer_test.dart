@@ -48,6 +48,21 @@ Map<String, dynamic> _section({
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('PDF 页码归属校验和越界拒绝', () {
+    Map<String, dynamic> section(String page) =>
+        _section(history: {..._history(_id), 'chapterId': page});
+    NovelLocalTransfer.validateSection(section('$_id:page:1'));
+    for (final page in [
+      '$_otherId:page:1',
+      '$_id:page:20000',
+      '$_id:page:-1',
+    ]) {
+      expect(
+        () => NovelLocalTransfer.validateSection(section(page)),
+        throwsFormatException,
+      );
+    }
+  });
   late Directory directory;
   late ImportedBookStore source;
   late ImportedBookStore target;

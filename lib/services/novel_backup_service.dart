@@ -55,7 +55,7 @@ class NovelBackup {
     final library = LibraryBackup.decode(
       Uint8List.fromList(utf8.encode(jsonEncode(raw['library']))),
     );
-    if (library.aiData != null ||
+    if ((raw['library'] as Map)['ai'] != null ||
         library.shelf.any((r) => r.item.kind != 'book') ||
         library.history.any((r) => r['kind'] != 'book') ||
         library.watched.isNotEmpty) {
@@ -117,7 +117,7 @@ class NovelBackup {
         if (!identities.contains(id) ||
             chapter is! String ||
             !RegExp(
-              '^${RegExp.escape(id)}:chapter:[0-9]{1,5}\$',
+              '^${RegExp.escape(id)}:(?:chapter|page):[0-9]{1,5}\$',
             ).hasMatch(chapter)) {
           throw const FormatException('本地标注缺少对应书籍身份或章节归属无效');
         }
@@ -223,7 +223,9 @@ class NovelBackupService {
       if (newId != null && oldId != newId) {
         mark['bookId'] = newId;
         final chapter = mark['chapterId'];
-        if (chapter is String && chapter.startsWith('$oldId:chapter:')) {
+        if (chapter is String &&
+            (chapter.startsWith('$oldId:chapter:') ||
+                chapter.startsWith('$oldId:page:'))) {
           mark['chapterId'] = '$newId${chapter.substring(oldId!.length)}';
         }
       }

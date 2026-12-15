@@ -223,8 +223,6 @@ class _NovelBookPageState extends State<NovelBookPage> {
           currentIndex: current,
           cachedIds: ids,
           bookId: _book.id,
-          aiStatuses: const [],
-          aiController: AiReadingController.instance,
           preset: Theme.of(context).brightness == Brightness.dark
               ? ReaderThemePreset.dark
               : ReaderThemePreset.light,
@@ -496,6 +494,7 @@ class _NovelShelfState extends State<NovelShelf> {
   String _group = ShelfGroupStore.all;
   String _sort = '最近阅读';
   String _statusFilter = '全部状态';
+  String _sourceFilter = '全部';
   final TextEditingController _shelfSearch = TextEditingController();
   bool _managing = false;
   final Set<String> _selection = {};
@@ -585,12 +584,13 @@ class _NovelShelfState extends State<NovelShelf> {
                 ),
                 onTap: () => Navigator.pop(context, 'state'),
               ),
-              ListTile(
-                leading: const Icon(Icons.track_changes_outlined),
-                title: Text('养肥目标：${metadata.fattenGoal} 章'),
-                subtitle: const Text('按当前位置之后的章节计算'),
-                onTap: () => Navigator.pop(context, 'fatten-goal'),
-              ),
+              if (!local)
+                ListTile(
+                  leading: const Icon(Icons.track_changes_outlined),
+                  title: Text('养肥目标：${metadata.fattenGoal} 章'),
+                  subtitle: const Text('按当前位置之后的章节计算'),
+                  onTap: () => Navigator.pop(context, 'fatten-goal'),
+                ),
               if (NovelShelfManagement.supportsFatteningReminder(book))
                 ListTile(
                   leading: const Icon(Icons.notification_add_outlined),

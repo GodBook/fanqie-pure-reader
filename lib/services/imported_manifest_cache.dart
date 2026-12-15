@@ -55,32 +55,39 @@ ImportedBook? _importedBookFromManifest(
   required String expectedId,
   required String directory,
 }) {
-  if (raw['id'] != expectedId || raw['chapters'] is! List) return null;
+  if (raw['id'] != expectedId) return null;
   final title = raw['title']?.toString().trim() ?? '';
   if (title.isEmpty) return null;
   final chapters = <Chapter>[];
   final files = <String>[];
-  for (final value in raw['chapters'] as List) {
-    if (value is! Map) continue;
-    final id = value['id']?.toString() ?? '';
-    final file = value['file']?.toString() ?? '';
-    if (id.isEmpty ||
-        !file.startsWith('chapter_') ||
-        !file.endsWith('.txt') ||
-        file.contains('/') ||
-        file.contains('\\')) {
-      continue;
+  if (raw['format'] == 'pdf') {
+    final count = raw['pages'];
+    if (count is! int || count < 1 || count > _maxImportedChapters) return null;
+    chapters.addAll(_pdfChapters(expectedId, count));
+  } else {
+    if (raw['chapters'] is! List) return null;
+    for (final value in raw['chapters'] as List) {
+      if (value is! Map) continue;
+      final id = value['id']?.toString() ?? '';
+      final file = value['file']?.toString() ?? '';
+      if (id.isEmpty ||
+          !file.startsWith('chapter_') ||
+          !file.endsWith('.txt') ||
+          file.contains('/') ||
+          file.contains('\\')) {
+        continue;
+      }
+      chapters.add(
+        Chapter(
+          itemId: id,
+          title: value['title']?.toString() ?? '第${chapters.length + 1}章',
+          volumeName: '',
+        ),
+      );
+      files.add(file);
     }
-    chapters.add(
-      Chapter(
-        itemId: id,
-        title: value['title']?.toString() ?? '第${chapters.length + 1}章',
-        volumeName: '',
-      ),
-    );
-    files.add(file);
+    if (chapters.isEmpty || chapters.length != files.length) return null;
   }
-  if (chapters.isEmpty || chapters.length != files.length) return null;
   final addedAt = raw['addedAt'];
   // The cover name is validated like the chapter files: it must be one of the
   // names this store writes and must not contain a path separator. A stored

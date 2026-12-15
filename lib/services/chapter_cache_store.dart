@@ -486,29 +486,6 @@ class ChapterCacheStore
     ),
   );
 
-  /// Retains a confirmed AI backfill without subscribing this book to updates.
-  /// The comparison and write run in the same cache queue. A changed chapter
-  /// is left untouched so its caller can reload and retry instead of replacing
-  /// a newer copy. An already-identical chapter is safe to retain again.
-  Future<void> retainForNovelAi({
-    required String bookId,
-    required String chapterId,
-    required String title,
-    required String text,
-    required String? expectedText,
-  }) => _serialize(
-    (box) => _writeChapterLocked(
-      box,
-      bookId: bookId,
-      chapterId: chapterId,
-      title: title,
-      text: text,
-      aiRetained: true,
-      comparePrevious: true,
-      expectedText: expectedText,
-    ),
-  );
-
   Future<void> _writeChapterLocked(
     LazyBox<dynamic> box, {
     required String bookId,
@@ -516,38 +493,19 @@ class ChapterCacheStore
     required String title,
     required String text,
     bool pinned = false,
-    bool aiRetained = false,
-    bool comparePrevious = false,
-    String? expectedText,
   }) async {
     if (bookId.isEmpty || chapterId.isEmpty || text.trim().isEmpty) {
-      if (comparePrevious) throw ArgumentError('章节内容无效');
       return;
     }
     final bytes = utf8.encode(text).length;
     if (bytes > maxBytes) throw StateError('该章节超过缓存容量上限');
     final key = _key(bookId, chapterId);
     final previous = await box.get(key);
-    if (comparePrevious) {
-      if (previous is Map &&
-          ((previous['bookId'] is String && previous['bookId'] != bookId) ||
-              (previous['chapterId'] is String &&
-                  previous['chapterId'] != chapterId))) {
-        throw StateError('章节缓存身份不符，请重新读取');
-      }
-      final current = previous is Map && previous['text'] is String
-          ? previous['text'] as String
-          : null;
-      if (current != expectedText && current != text) {
-        throw StateError('章节缓存已变化，请重新读取后重试');
-      }
-    }
     final previousValid = _isChapter(previous);
     final previousBytes = previousValid ? _bytes(previous as Map) : 0;
     final keepPinned = pinned || (previous is Map && _isPinned(previous));
-    final keepAiRetained =
-        aiRetained || (previous is Map && _isAiRetained(previous));
-    final keepRetained = keepPinned || keepAiRetained;
+    final keepLegacyDownload = previous is Map && _isLegacyDownload(previous);
+    final keepRetained = keepPinned || keepLegacyDownload;
     final accessedAt = _touch(key);
     final next = {
       'bookId': bookId,
@@ -557,7 +515,7 @@ class ChapterCacheStore
       'bytes': bytes,
       'accessedAt': accessedAt,
       if (keepPinned) 'pinned': true,
-      if (keepAiRetained) 'aiRetained': true,
+      if (keepLegacyDownload) 'retained': true,
     };
     try {
       await box.put(key, next);
@@ -903,9 +861,10 @@ class ChapterCacheStore
   /// on the way past: it is the user's own copy and the LRU pass leaves it be.
   bool _isPinned(Map entry) => entry['pinned'] == true;
 
-  bool _isAiRetained(Map entry) => entry['aiRetained'] == true;
+  bool _isLegacyDownload(Map entry) =>
+      entry['retained'] == true || entry['aiRetained'] == true;
 
-  bool _isRetained(Map entry) => _isPinned(entry) || _isAiRetained(entry);
+  bool _isRetained(Map entry) => _isPinned(entry) || _isLegacyDownload(entry);
 
   Future<void> _trim(LazyBox<dynamic> box, {required String keepBook}) async {
     final catalog = await _catalogBox();

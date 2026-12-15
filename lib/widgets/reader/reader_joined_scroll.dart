@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 
 import '../../models/chapter_ideas.dart';
 import '../../models/media_item.dart';
-import '../../services/ai_reading/ai_controller.dart';
 import '../../services/chapter_text_formatter.dart';
 import '../../services/reader_underline_store.dart';
 import '../../services/text_replacement_engine.dart';
@@ -24,7 +23,6 @@ class JoinedReaderChapter {
     this.underlines = const {},
     this.rangeUnderlines = const [],
     this.displayRevision = -1,
-    this.aiView,
     this.sourceChapter,
   });
   final String text;
@@ -41,7 +39,6 @@ class JoinedReaderChapter {
 
   /// Travels with the content/layout so adopting a neighbor also adopts its
   /// chapter-specific snapshot, rather than reusing the previously read one.
-  final AiChapterView? aiView;
   final Chapter? sourceChapter;
 
   JoinedReaderChapter withLayout(ReaderChapterLayout value) =>
@@ -54,7 +51,6 @@ class JoinedReaderChapter {
         underlines: underlines,
         rangeUnderlines: rangeUnderlines,
         displayRevision: displayRevision,
-        aiView: aiView,
         sourceChapter: sourceChapter,
       );
 }

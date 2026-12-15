@@ -12,7 +12,7 @@ try {
     $native = @($archive.Entries | Where-Object FullName -Like 'lib/*/*.so')
     $abis = @($native | ForEach-Object { ($_.FullName -split '/')[1] } | Sort-Object -Unique)
     if ($abis.Count -ne 1 -or $abis[0] -ne 'arm64-v8a') { throw "Unexpected packaged ABIs: $($abis -join ', ')" }
-    foreach ($name in @('libapp.so', 'libflutter.so', 'libfqapi_core.so', 'libdartjni.so')) {
+    foreach ($name in @('libapp.so', 'libflutter.so', 'libfqapi_core.so', 'libdartjni.so', 'libpdfium.so', 'libpdfrx_pdfium_gate.so')) {
         $entry = $archive.GetEntry("lib/arm64-v8a/$name")
         if (-not $entry) { throw "Missing native library $name" }
         $stream = $entry.Open()
@@ -25,6 +25,7 @@ try {
         } finally { $stream.Dispose() }
     }
     if ($archive.Entries.FullName -match 'libshortplay_|NotoSerifSC-|assets/images/drama/') { throw 'Unused upstream media binaries or artwork remain packaged.' }
+    if (-not $archive.GetEntry('assets/flutter_assets/assets/licenses/pdfium/NOTICE.txt')) { throw 'PDFium notice missing from the APK.' }
     if (-not $archive.GetEntry('assets/flutter_assets/LICENSE')) { throw 'GPL license is missing from the APK.' }
 } finally { $archive.Dispose() }
 

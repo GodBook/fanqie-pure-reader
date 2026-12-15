@@ -126,7 +126,7 @@ void main() {
       await tester.tap(find.descendant(of: row, matching: find.byType(Switch)));
       await tester.pumpAndSettle();
       expect(BookOpenPreferences.instance.shelfDirectReader.value, !before);
-      expect(find.text('AI 阅读优化'), findsOneWidget);
+      expect(find.text('AI 阅读优化'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );

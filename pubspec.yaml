@@ -1,5 +1,5 @@
 name: fqapp
-description: "番茄小说纯净版 — 分类选书、离线阅读与可选 AI 小说问答。"
+description: "番茄小说纯净版 — 分类选书、离线阅读与本地 PDF 阅读。"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 2.3.0+22
+version: 2.4.0+23
 
 environment:
   sdk: ^3.12.2
@@ -75,6 +75,8 @@ dependencies:
   screen_retriever: 0.2.2
   smtc_windows: ^1.1.0
   ffi: ^2.1.4
+  pdfrx: 3.0.0
+  pdfium_dart: 0.4.3
 dev_dependencies:
   integration_test:
     sdk: flutter
@@ -105,6 +107,7 @@ flutter:
   assets:
     - LICENSE
     - assets/licenses/pinyin/LICENSE
+    - assets/licenses/pdfium/NOTICE.txt
     - assets/config/config.json
     - assets/config/filter.json
     - assets/config/device_pool.example.json

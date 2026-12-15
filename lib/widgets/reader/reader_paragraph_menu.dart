@@ -20,7 +20,6 @@ enum ReaderParagraphAction {
   removeUnderline,
   bookmark,
   note,
-  missedChange,
   translate,
   dictionary,
   selectParagraph,
@@ -58,7 +57,6 @@ class ReaderParagraphMenu extends StatelessWidget {
   final bool showListening;
   final bool showBookmark;
   final bool showNote;
-  final bool showAi;
   final bool showTextTools;
   final bool showSelectParagraph;
   final double? maxWidth;
@@ -82,7 +80,6 @@ class ReaderParagraphMenu extends StatelessWidget {
     this.showListening = true,
     this.showBookmark = false,
     this.showNote = false,
-    this.showAi = false,
     this.showTextTools = false,
     this.showSelectParagraph = false,
     this.maxWidth,
@@ -96,7 +93,6 @@ class ReaderParagraphMenu extends StatelessWidget {
     bool showListening = true,
     bool showBookmark = false,
     bool showNote = false,
-    bool showAi = false,
     bool showTextTools = false,
     bool showSelectParagraph = false,
   }) {
@@ -104,7 +100,6 @@ class ReaderParagraphMenu extends StatelessWidget {
     return base +
         (showBookmark ? 1 : 0) +
         (showNote ? 1 : 0) +
-        (showAi ? 1 : 0) +
         (showTextTools ? 2 : 0) +
         (showSelectParagraph ? 1 : 0);
   }
@@ -130,7 +125,6 @@ class ReaderParagraphMenu extends StatelessWidget {
     bool showListening = true,
     bool showBookmark = false,
     bool showNote = false,
-    bool showAi = false,
     bool showTextTools = false,
     bool showSelectParagraph = false,
     double avoidBottom = 0,
@@ -142,7 +136,6 @@ class ReaderParagraphMenu extends StatelessWidget {
       showListening: showListening,
       showBookmark: showBookmark,
       showNote: showNote,
-      showAi: showAi,
       showTextTools: showTextTools,
       showSelectParagraph: showSelectParagraph,
     );
@@ -229,13 +222,6 @@ class ReaderParagraphMenu extends StatelessWidget {
                   icon: CupertinoIcons.bookmark,
                   label: '书签',
                   onTap: () => onAction(ReaderParagraphAction.bookmark),
-                ),
-              if (showAi)
-                _Item(
-                  key: const ValueKey('reader-action-missed'),
-                  icon: CupertinoIcons.sparkles,
-                  label: '漏改了',
-                  onTap: () => onAction(ReaderParagraphAction.missedChange),
                 ),
               if (!showTextTools) _underlineItem(),
               if (!showTextTools && showNote) _noteItem(),

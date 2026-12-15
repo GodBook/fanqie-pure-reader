@@ -15,6 +15,9 @@ public class LocalBookDocumentNameTest {
         assertEquals("书".repeat(235) + ".epub", epub);
         assertEquals(240, txt.length());
         assertEquals(240, epub.length());
+        assertEquals("字".repeat(236) + ".pdf", LocalBookPickerPluginKt.localNovelDocumentName(
+                "字".repeat(240) + ".PDF", "application/octet-stream"));
+        assertEquals("book.pdf", LocalBookPickerPluginKt.localNovelDocumentName(null, "application/pdf"));
     }
 
     @Test

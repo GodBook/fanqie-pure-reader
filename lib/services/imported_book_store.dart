@@ -1,4 +1,10 @@
 import 'platform_channel.dart';
+import 'dart:ffi' as ffi;
+import 'dart:ui' as ui;
+import 'package:ffi/ffi.dart';
+import 'package:pdfium_dart/pdfium_dart.dart' as native;
+import 'package:pdfrx/pdfrx.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -16,6 +22,7 @@ import 'package:xml/xml.dart';
 import '../models/media_item.dart';
 
 part 'imported_manifest_cache.dart';
+part 'imported_pdf.dart';
 
 const _maxBookFileBytes = 32 * 1024 * 1024;
 const _maxExpandedEpubBytes = 64 * 1024 * 1024;
@@ -68,6 +75,10 @@ class ImportedBook {
   }) : chapters = List.unmodifiable(chapters),
        _chapterFiles = List.unmodifiable(chapterFiles);
 
+  bool get isPdf => format == 'pdf';
+  String get pdfPath => '$directory/document.pdf';
+  String get extent => '${chapters.length} ${isPdf ? '页' : '章'}';
+
   /// Absolute path of the stored cover, or null when the book has none.
   ///
   /// The shelf renders it as a local file; a path that no longer resolves (data
@@ -85,7 +96,7 @@ class ImportedBook {
     title: title,
     cover: coverPath ?? '',
     author: author,
-    badge: '本地',
+    badge: '本地 ${format.toUpperCase()}',
     ep: chapters.length.toString(),
     kind: 'book',
   );
@@ -97,14 +108,16 @@ class ImportedBook {
     'format': format,
     'addedAt': addedAt.millisecondsSinceEpoch,
     'cover': coverFile,
-    'chapters': [
-      for (var index = 0; index < chapters.length; index++)
-        {
-          'id': chapters[index].itemId,
-          'title': chapters[index].title,
-          'file': _chapterFiles[index],
-        },
-    ],
+    if (isPdf) 'pages': chapters.length,
+    if (!isPdf)
+      'chapters': [
+        for (var index = 0; index < chapters.length; index++)
+          {
+            'id': chapters[index].itemId,
+            'title': chapters[index].title,
+            'file': _chapterFiles[index],
+          },
+      ],
   };
 }
 
@@ -144,8 +157,7 @@ class ParsedImportedBook {
   }) : chapters = List.unmodifiable(chapters);
 }
 
-/// Local imported-book persistence. Book text is stored as private chapter
-/// files; the source document is not retained and is never uploaded.
+/// Private chapter files for text books and an original local copy for PDF.
 class ImportedBookStore {
   ImportedBookStore({Future<Directory> Function()? rootDirectoryProvider})
     : _rootDirectoryProvider =
@@ -172,6 +184,21 @@ class ImportedBookStore {
     );
     if (selected == null) return null;
     final fileName = selected['name']?.toString() ?? '';
+    if (fileName.toLowerCase().endsWith('.pdf') &&
+        selected['pdfPath'] is String) {
+      final file = File(selected['pdfPath'] as String);
+      try {
+        final result = _imports.then((_) => _importPdf(file, fileName));
+        _imports = result.then<void>((_) {}, onError: (Object _) {});
+        return await result;
+      } finally {
+        try {
+          await file.delete();
+        } on FileSystemException {
+          /* already moved */
+        }
+      }
+    }
     final decodedText = selected['text'] is String
         ? selected['text'] as String
         : null;
@@ -487,6 +514,7 @@ class ImportedBookStore {
 
   Future<String> chapterText(String bookId, String chapterId) async {
     final record = await _chapterManifests.resolve(bookId, () => book(bookId));
+    if (record.isPdf) throw const FileSystemException('请使用 PDF 阅读器打开');
     final index = record.chapters.indexWhere(
       (chapter) => chapter.itemId == chapterId,
     );

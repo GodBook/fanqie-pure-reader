@@ -49,7 +49,6 @@ import 'comic_reader_page.dart';
 import 'player_page.dart';
 import 'reader_page.dart';
 import 'shuqi_detail_page.dart';
-import 'ai_reading/settings/ai_book_settings_page.dart';
 
 /// Optional decorations for the detail page (currently the review block).
 /// Kept as one injected bundle so callers that already stub the detail and
@@ -599,22 +598,6 @@ class _DetailPageState extends State<DetailPage> {
         ),
       ),
       actions: [
-        if (_isBook && _allChapters.isNotEmpty && constraints.maxWidth >= 360)
-          GlassIconButton(
-            key: const Key('detail_action_ai'),
-            icon: CupertinoIcons.sparkles,
-            label: '本书 AI 阅读优化',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => AiBookSettingsPage(
-                  bookId: _contentId,
-                  title: widget.item.title,
-                  chapters: _allChapters,
-                ),
-              ),
-            ),
-          ),
         if (_isBook)
           GlassIconButton(
             key: const Key('detail_action_听书'),

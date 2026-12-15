@@ -57,6 +57,7 @@ Future<void> _selectGroup(WidgetTester tester, String group) async {
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
   late Directory directory;
+  final local = _book('local_20261214_1234abcd', '本地山河');
   final first = _book('polish-first', '甲组读过的书');
   final second = _book('polish-second', '乙组读过的书');
   final unread = _book('polish-unread', '从未读过的书');
@@ -83,6 +84,7 @@ void main() {
       ('其他来源组', [otherSource]),
       ('范围记录组', [scoped]),
       ('空分组', <MediaItem>[]),
+      ('本机组', [local]),
     ]) {
       final groupId = await groups.addGroup(entry.$1);
       for (final book in entry.$2) {
@@ -159,6 +161,32 @@ void main() {
     await directory.delete(recursive: true);
   });
 
+  testWidgets('本地 ID 优先于默认来源，切换清空多选并限制续读', (tester) async {
+    await _mount(tester, const NovelShelf());
+    Future<void> choose(String name) async {
+      await tester.tap(find.byKey(ValueKey('shelf-source-$name')));
+      await tester.pumpAndSettle();
+    }
+
+    await choose('本地小说');
+    expect(find.byKey(ValueKey('book-${local.id}')), findsOneWidget);
+    expect(find.byKey(const ValueKey('novel-shelf-continue')), findsNothing);
+    expect(find.text(first.title), findsNothing);
+    await tester.tap(find.byTooltip('书架管理'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('多选管理'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('全选'));
+    await tester.pumpAndSettle();
+    expect(find.text('已选择 1 本'), findsOneWidget);
+    await choose('番茄小说');
+    expect(find.text('已选择 0 本'), findsOneWidget);
+    expect(find.byKey(ValueKey('book-${local.id}')), findsNothing);
+    expect(find.textContaining('6 本 ·'), findsOneWidget);
+    await choose('全部');
+    expect(find.textContaining('8 本 ·'), findsOneWidget);
+  });
+
   testWidgets('续读只展示当前分组内可核实的历史位置', (tester) async {
     await _mount(tester, const NovelShelf());
     final card = find.byKey(const ValueKey('novel-shelf-continue'));
@@ -230,9 +258,9 @@ void main() {
 
     await tester.tap(find.byTooltip('书架排序'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('书名'));
+    await tester.tap(find.widgetWithText(CheckedPopupMenuItem<String>, '书名'));
     await tester.pumpAndSettle();
-    expect(find.text('排序：书名'), findsOneWidget);
+    expect(find.text('1 本 · 书名'), findsOneWidget);
     expect(find.text('已选择 1 本'), findsOneWidget);
     expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
     expect(

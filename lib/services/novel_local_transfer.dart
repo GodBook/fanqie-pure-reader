@@ -152,6 +152,10 @@ abstract final class NovelLocalTransfer {
       return false;
     }
     try {
+      if (book.isPdf) {
+        final file = File(book.pdfPath);
+        return await file.exists() && await file.length() > 0;
+      }
       for (var index = 0; index < book.chapters.length; index++) {
         final chapterId = book.chapters[index].itemId;
         if (chapterId != '${book.id}:chapter:$index') return false;
@@ -282,7 +286,9 @@ abstract final class NovelLocalTransfer {
   }
 
   static bool _validChapter(String id, String chapter) {
-    final prefix = '$id:chapter:';
+    final prefix = chapter.startsWith('$id:page:')
+        ? '$id:page:'
+        : '$id:chapter:';
     if (!chapter.startsWith(prefix)) return false;
     final suffix = chapter.substring(prefix.length);
     final match = RegExp(r'(0|[1-9][0-9]{0,4})').firstMatch(suffix);

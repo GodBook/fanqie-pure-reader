@@ -161,23 +161,6 @@ class _NovelSettingsState extends State<NovelSettings> {
                   ),
                 ),
               ),
-              const _SettingsDivider(),
-              ListenableBuilder(
-                listenable: NovelAiStore.instance,
-                builder: (context, _) => _SettingsLink(
-                  icon: Icons.chat_bubble_outline,
-                  title: 'AI 小说问答',
-                  subtitle: NovelAiStore.instance.settings.enabled
-                      ? '已启用 · 阅读中通过 AI 悬浮球提问'
-                      : '默认关闭 · 自行配置 URL、API Key 与模型',
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => const NovelAiSettingsPage(),
-                    ),
-                  ),
-                ),
-              ),
             ],
           ),
           _SettingsSection(
@@ -233,7 +216,7 @@ class _NovelSettingsState extends State<NovelSettings> {
               _SettingsLink(
                 icon: Icons.file_open_outlined,
                 title: '本地小说',
-                subtitle: '导入 TXT / EPUB，离线阅读与管理原文件副本',
+                subtitle: '导入 TXT / EPUB / PDF，离线阅读与管理原文件副本',
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute<void>(
@@ -282,7 +265,7 @@ class _NovelSettingsState extends State<NovelSettings> {
               _SettingsLink(
                 icon: Icons.menu_book_outlined,
                 title: '使用说明',
-                subtitle: '找书、阅读、下载、备份与 AI 问答指南',
+                subtitle: '找书、阅读、下载、备份与本地小说指南',
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute<void>(

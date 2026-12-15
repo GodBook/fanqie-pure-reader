@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'pdf_reader.dart';
+import '../services/reading_upgrade.dart';
 import 'dart:io';
 import 'package:flutter/services.dart';
 
@@ -34,17 +36,13 @@ import '../services/home_feed_cache.dart';
 import '../services/novel_app_update.dart';
 import '../services/novel_release.dart';
 import '../services/novel_color_theme.dart';
-import '../services/novel_ai.dart';
 import '../services/novel_fattening_notifications.dart';
-import 'ai_settings_page.dart';
 import 'user_guide_page.dart';
 import '../widgets/reader/reader_appearance_sheet.dart';
 import '../widgets/reader/novel_reader_profiles_page.dart';
 import '../widgets/reader/novel_reading_metrics_page.dart';
-import '../widgets/reader/novel_book_progress.dart';
 import '../widgets/reader/novel_rest_settings_page.dart';
 import '../widgets/reader/reader_directory_sheet.dart';
-import '../services/ai_reading/ai_controller.dart';
 import '../pages/reader_page.dart';
 import '../services/api_client.dart';
 import '../services/app_log.dart';
@@ -129,7 +127,6 @@ class NovelRuntime {
       );
       await AppThemeStyleStore.instance.load();
       await NovelPersonalRecommendationsStore.instance.initialize();
-      await NovelAiStore.instance.initialize();
     } catch (_) {
       _preferences = null;
       rethrow;
@@ -142,6 +139,7 @@ class NovelRuntime {
     try {
       await prepare();
       await Hive.initFlutter();
+      unawaited(cleanRetiredReadingData());
       HomeFeedCache.hiveReady = true;
       await Future.wait([
         LibraryStore.instance.init(),
@@ -862,6 +860,8 @@ Future<void> _readBook(
 }) async {
   try {
     if (!await _requireLocal(context)) return;
+    if (!context.mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
     if (ImportedBookStore.isLocalBookId(book.id)) {
       if (context.mounted) await _readLocalNovel(context, book, index: index);
       return;

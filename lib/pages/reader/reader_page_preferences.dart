@@ -514,16 +514,6 @@ extension _ReaderPagePreferences on _ReaderPageState {
     try {
       cachedIds = await _diskCache.cachedChapterIds(widget.bookId);
     } catch (_) {}
-    var aiStatuses = const <AiChapterCheckStatus>[];
-    try {
-      final controller = AiReadingController.instance;
-      if (controller.isReady) {
-        aiStatuses = await controller.chapterStatuses(widget.bookId);
-      }
-    } catch (_) {
-      // AI storage may still be opening (or unavailable in a test); the
-      // directory is still usable and live statuses keep updating.
-    }
     if (!mounted) return;
     final preset = _effectivePreset;
     final snapshot = List<Chapter>.unmodifiable(widget.chapters);
@@ -543,8 +533,6 @@ extension _ReaderPagePreferences on _ReaderPageState {
         currentIndex: currentIndex,
         cachedIds: cachedIds,
         bookId: widget.bookId,
-        aiStatuses: aiStatuses,
-        aiController: AiReadingController.instance,
         preset: preset,
       ),
     );

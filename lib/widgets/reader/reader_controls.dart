@@ -31,10 +31,8 @@ class ReaderControls extends StatelessWidget {
     required this.onOperations,
     required this.onFind,
     required this.onNight,
-    this.onAi,
     this.onDownload,
     this.onAutoRead,
-    this.aiLabel = 'AI 校对',
     this.novelOnly = false,
     this.bookProgress,
   });
@@ -56,10 +54,8 @@ class ReaderControls extends StatelessWidget {
   final VoidCallback onOperations;
   final VoidCallback? onFind;
   final VoidCallback onNight;
-  final VoidCallback? onAi;
   final VoidCallback? onDownload;
   final VoidCallback? onAutoRead;
-  final String aiLabel;
   final bool novelOnly;
   final double? bookProgress;
 
@@ -73,7 +69,6 @@ class ReaderControls extends StatelessWidget {
       if (onAutoRead != null) '自动阅读',
       onDownload == null ? '操作' : '下载',
       '查找',
-      if (onAi != null) aiLabel,
       preset.isDark ? '日间' : '夜读',
     ];
     var minActionWidth = 48.0;
@@ -248,13 +243,6 @@ class ReaderControls extends StatelessWidget {
                                             label: '查找',
                                             onPressed: onFind,
                                           ),
-                                          if (onAi != null)
-                                            _DockAction(
-                                              key: const ValueKey('reader-ai'),
-                                              icon: CupertinoIcons.sparkles,
-                                              label: aiLabel,
-                                              onPressed: onAi,
-                                            ),
                                           _DockAction(
                                             key: const ValueKey(
                                               'reader-night-entry',
