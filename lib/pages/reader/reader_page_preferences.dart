@@ -108,7 +108,7 @@ extension _ReaderPagePreferences on _ReaderPageState {
             (_routeCurrent || _ideasSheetOpen || _readerPanelOpen) &&
             widget.chapters.isNotEmpty,
         showStatusBar: _preferences.showSystemStatusBar,
-        showNavigationBar: _preferences.showSystemNavigationBar,
+        showNavigationBar: _controlsVisible || _preferences.showSystemNavigationBar,
       ),
     );
   }
@@ -317,6 +317,7 @@ extension _ReaderPagePreferences on _ReaderPageState {
       _finishChapterPreview();
     }
     _setState(() => _controlsVisibility.value = visible);
+    _syncSystemBars();
     if (_reduceReaderMotion || _effectivePreset.isEink) {
       _chrome.value = visible ? 1 : 0;
     } else if (visible) {

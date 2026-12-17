@@ -26,6 +26,25 @@ void main() {
     });
   });
 
+  for (final alwaysShow in [false, true]) {
+    testWidgets('reader menu restores navigation bar preference $alwaysShow', (
+      tester,
+    ) async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('reader_show_system_navigation_bar', alwaysShow);
+      final fixture = _ReaderFixture();
+      await fixture.mount(tester);
+      expect(fixture.device.navigationVisible, alwaysShow);
+      await _openControls(tester);
+      expect(fixture.device.navigationVisible, isTrue);
+      await tester.tapAt(
+        tester.getCenter(find.byKey(const ValueKey('reader-page-surface'))),
+      );
+      await tester.pumpAndSettle();
+      expect(fixture.device.navigationVisible, alwaysShow);
+    });
+  }
+
   testWidgets('new note retains its draft after the selected chapter changes', (
     tester,
   ) async {
@@ -614,6 +633,7 @@ class _ReaderFixture {
   final g = Chapter(itemId: 'g', title: '庚章', volumeName: '', version: '1');
   late List<Chapter> chapters;
   late StateSetter _rebuild;
+  final device = _Device();
   final cache = MemoryChapterCache();
   final bookmarks = _Bookmarks();
   final underlines = _Underlines();
@@ -648,7 +668,7 @@ class _ReaderFixture {
               chapterCache: cache,
               bookmarkStore: bookmarks,
               underlineStore: underlines,
-              readerDevice: _Device(),
+              readerDevice: device,
               ideasLoader: (_) async => ChapterIdeas.empty,
             );
           },
@@ -742,6 +762,7 @@ class _Underlines extends ReaderUnderlineStore {
 }
 
 class _Device extends ReaderDevice {
+  bool? navigationVisible;
   @override
   Stream<ReaderDeviceStatus> get changes => const Stream.empty();
   @override
@@ -756,7 +777,9 @@ class _Device extends ReaderDevice {
     bool enabled, {
     bool showStatusBar = false,
     bool showNavigationBar = false,
-  }) async {}
+  }) async {
+    navigationVisible = !enabled || showNavigationBar;
+  }
   @override
   Future<void> close() async {}
 }

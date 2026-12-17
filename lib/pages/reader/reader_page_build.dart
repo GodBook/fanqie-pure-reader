@@ -109,6 +109,7 @@ extension _ReaderPageBuild on _ReaderPageState {
         value: overlayStyle.copyWith(
           statusBarColor: preset.backgroundColor,
           systemNavigationBarColor: preset.backgroundColor,
+          systemNavigationBarIconBrightness: overlayStyle.statusBarIconBrightness,
         ),
         child: Theme(
           data: preset.theme(Theme.of(context)),
