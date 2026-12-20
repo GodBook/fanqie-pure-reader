@@ -839,19 +839,6 @@ class ApiClient {
 
   /// Comment bodies for one paragraph.
   ///
-  /// Note: `server_channel` must be **38**, not the 43 the official presenter
-  /// assigns — see
-  /// .agents/notes/implemented/feature/2026-09-11-reader-paragraph-bubble.md
-  ///
-  /// This is the official client's paragraph-comment recipe, with one field
-  /// corrected against live data. 43 (the decompiled presenter's value) is
-  /// accepted (`code=0`) but always answers `total=0`. Channel 39 was the first
-  /// fix — it matched the idea count on the two books verified then — but on
-  /// other books (e.g. 7276384138653862966, 我不是戏神) it returns `total=0`
-  /// while the idea list reports 77519. Channel **38** matches the idea count
-  /// on every book tested, including those two, so it is the real paragraph
-  /// channel and 39 was a partial mirror.
-  ///
   /// The container is the **chapter item id** while `business_param.book_id`
   /// stays the real book id. All three of `book_id`, [itemVersion] and
   /// [paraIndex] are required: the upstream rejects the request with
@@ -886,9 +873,6 @@ class ApiClient {
         'group_type': '15',
         'comment_source': '2',
         'comment_type': '1',
-        // 38 is the paragraph-comment channel that matches the idea count on
-        // every book tested. 43 (the official presenter's value) is accepted
-        // but always yields an empty list; 39 matched only some books.
         'server_channel': '38',
         'para_index': '$paraIndex',
         'item_version': version,
@@ -901,16 +885,31 @@ class ApiClient {
     );
     final status = response.statusCode;
     final bytes = response.bodyBytes;
-    final page = await Isolate.run(
-      () => parseParagraphComments(_decodeEnvelope(status, bytes)),
-    );
+    final page = await Isolate.run(() {
+      final payload = _decodeEnvelope(status, bytes);
+      // The comment service can return HTTP 200 with {BaseResp, Code,
+      // Message} instead of the lowercase comment envelope.
+      final code = payload['Code'] ?? payload['code'];
+      final data = payload['data'];
+      if ((code != null && code != 0 && code != 200) ||
+          data is! Map ||
+          (data['data_list'] is! List && data['common_list_info'] is! Map)) {
+        throw ApiException(
+          '评论暂时无法加载，请重试',
+          upstreamCode: code is int ? code : null,
+        );
+      }
+      return parseParagraphComments(payload);
+    });
     AppLog.d(
       'paragraph-comments',
       'paragraph=$paraIndex cursor=${cursor ?? 'first'} '
           'rows=${page.comments.length} total=${page.totalCount} '
           'more=${page.hasMore} next=${page.nextOffset}',
     );
-    if (page.comments.isEmpty && page.totalCount > 0 && page.hasMore) {
+    final offset = int.tryParse(cursor ?? '') ?? 0;
+    if ((page.comments.isEmpty && (page.totalCount > 0 || page.hasMore)) ||
+        (page.hasMore && page.nextOffset <= offset)) {
       throw const ApiException('评论暂时无法加载，请重试');
     }
     return page;

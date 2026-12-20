@@ -164,7 +164,28 @@ void main() {
       expect(find.text('最新'), findsNothing);
       expect(find.text('第 1 段 · 12'), findsNothing);
       expect(find.text('“对不起......”'), findsNothing);
-      expect(find.text('暂无评论'), findsOneWidget);
+      expect(find.text('暂无评论'), findsNothing);
+      expect(find.text('重试'), findsOneWidget);
+    });
+
+    testWidgets('retries when the paragraph count and first page disagree', (
+      tester,
+    ) async {
+      var calls = 0;
+      await pumpSheet(
+        tester,
+        load: (paragraph, cursor) async {
+          expect(cursor, isNull);
+          if (++calls == 1) return const BookCommentPage();
+          return const BookCommentPage(
+            comments: [BookComment(id: 'c', text: '恢复的段评')],
+          );
+        },
+      );
+      await tester.tap(find.text('重试'));
+      await tester.pumpAndSettle();
+      expect(find.text('恢复的段评'), findsOneWidget);
+      expect(calls, 2);
     });
 
     testWidgets('opens on the first paragraph and shows its comments', (

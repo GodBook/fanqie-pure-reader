@@ -63,6 +63,52 @@ void main() {
 
   group('paragraph comments from saved catalogues', () {
     test(
+      'rejects upstream failures and incomplete comment envelopes',
+      () async {
+        for (final body in [
+          '{"BaseResp":{},"Code":110001,"Message":"error"}',
+          '{"code":103001}',
+          '{"code":0,"data":{}}',
+          '{"code":0,"data":{"common_list_info":{"total":93},"data_list":[]}}',
+        ]) {
+          final client = MockClient((_) async => http.Response(body, 200));
+          addTearDown(client.close);
+          final api = ApiClient(
+            client: client,
+            baseUrl: 'http://localhost:9000',
+          );
+          await expectLater(
+            api.paragraphComments(
+              'book',
+              'chapter',
+              itemVersion: 'v',
+              paraIndex: 0,
+            ),
+            throwsA(isA<ApiException>()),
+          );
+        }
+      },
+    );
+
+    test('a confirmed zero count remains a valid empty page', () async {
+      final client = MockClient(
+        (_) async => http.Response(
+          '{"code":0,"data":{"common_list_info":{"total":0},"data_list":[]}}',
+          200,
+        ),
+      );
+      addTearDown(client.close);
+      final api = ApiClient(client: client, baseUrl: 'http://localhost:9000');
+      final page = await api.paragraphComments(
+        'book',
+        'chapter',
+        itemVersion: 'v',
+        paraIndex: 0,
+      );
+      expect(page.comments, isEmpty);
+    });
+
+    test(
       'an incomplete nonempty page stays retryable and a later response recovers',
       () async {
         var attempts = 0;
@@ -177,8 +223,7 @@ void main() {
           );
           expect(requests.last.queryParameters['group_id'], 'chapter');
           expect(requests.last.queryParameters['para_index'], '4');
-          // 38 is the paragraph-comment channel that matches the idea count
-          // on every tested book; 43/39 are empty or partial.
+          // Keep the reader-to-core request compatible with saved chapters.
           expect(requests.last.queryParameters['server_channel'], '38');
           // The first page sends no cursor: the request must stay byte for
           // byte identical with the verified recipe.
@@ -314,6 +359,7 @@ void main() {
           'query': '作品',
           'tab_type': '11',
           'offset': '14',
+          'personalized': '1',
           'count': '10',
         });
         expect(tabs.map((tab) => tab.title), ['短剧', '漫剧']);
@@ -350,6 +396,7 @@ void main() {
       'query': special,
       'tab_type': '8',
       'offset': '20',
+      'personalized': '1',
       'count': '10',
     });
     expect(sent.fragment, isEmpty);
@@ -360,6 +407,7 @@ void main() {
       'query': special,
       'tab_type': '11',
       'offset': '17',
+      'personalized': '1',
       'count': '10',
     });
 
@@ -398,6 +446,7 @@ void main() {
     expect(sent.queryParameters, {
       'tab_type': '8',
       'offset': '2',
+      'personalized': '1',
       'session_id': special,
     });
     await api.homepagePage(tabType: 8, offset: 2, sessionId: special);

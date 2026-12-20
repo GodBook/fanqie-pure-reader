@@ -231,6 +231,88 @@ fn idea_list_body(item_id: &str, item_version: &str, comment_source: i64) -> Api
     serde_json::to_vec(&body).map_err(|e| ApiError::Internal(e.to_string()))
 }
 
+// The general comment list returns Code=110001 for paragraph reads.
+// Keep the same page contract for the reader and loopback clients.
+fn paragraph_request(params: &Params) -> UpstreamRequestSpec {
+    UpstreamRequestSpec {
+        mode: UpstreamMode::NoSign,
+        host: HOST_FQNOVEL.to_string(),
+        path: "/reading/ugc/idea/comment_list/v/".to_string(),
+        params: vec![
+            ("aid".into(), "1967".into()),
+            ("book_id".into(), params.get_str("book_id")),
+            ("item_id".into(), params.get_str("group_id")),
+            ("item_version".into(), params.get_str("item_version")),
+            ("para_index".into(), params.get_str("para_index")),
+            ("count".into(), default_val(&params.get_str("count"), "20")),
+            ("offset".into(), default_val(&params.get_str("cursor"), "0")),
+        ],
+        headers: dragon_read_headers(),
+        ..Default::default()
+    }
+}
+
+// Multiple thumbnail sizes for the same picture share the asset path
+// before the CDN transformation suffix.
+fn paragraph_images(row: &Value) -> Vec<&str> {
+    let mut seen = std::collections::HashSet::new();
+    row["image_url"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .filter(|url| {
+            let key = url.split_once('~').map_or(*url, |(base, _)| {
+                base.split_once("://")
+                    .map_or(base, |(_, path)| path)
+                    .split_once('/')
+                    .map_or(base, |(_, path)| path)
+            });
+            seen.insert(key)
+        })
+        .collect()
+}
+
+fn paragraph_page(payload: Value) -> Value {
+    let data = &payload["data"];
+    let Some(rows) = data["comments"].as_array() else {
+        return payload;
+    };
+    if payload["code"] != 0 {
+        return payload;
+    }
+    let comments: Vec<_> = rows.iter().map(|row| {
+        let user = &row["user_info"];
+        json!({"comment": {
+            "comment_id": row["comment_id"],
+            "common": {
+                "content": {
+                    "text": row["text"],
+                    "image_data_list": {"image_data": paragraph_images(row)},
+                },
+                "create_timestamp": row["create_timestamp"],
+                "user_info": {
+                    "base_info": {"user_name": user["user_name"], "user_avatar": user["user_avatar"]},
+                    "user_tag": {"is_author": user["is_author"]},
+                },
+            },
+            "stat": {
+                "digg_count": row["digg_count"],
+                "reply_count": row["reply_count"],
+                "read_duration": row["read_duration"],
+            },
+        }})
+    }).collect();
+    json!({"code": 0, "data": {
+        "data_list": comments,
+        "common_list_info": {
+            "total": data["count"],
+            "has_more": data["has_more"],
+            "cursor": data["next_offset"],
+        },
+    }})
+}
+
 fn handle_book_reviews<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<Value>> {
     Box::pin(async move {
         let book_id = params.get_str("book_id");
@@ -241,6 +323,17 @@ fn handle_book_reviews<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, Ap
             return Err(ApiError::BadRequest(
                 "缺少参数: book_id 或 group_id 至少需要一个".to_string(),
             ));
+        }
+
+        if params.get("group_type") == Some("15")
+            && params.get("comment_type") == Some("1")
+            && params.contains("para_index")
+            && !params.get_str("item_version").is_empty()
+        {
+            return Upstream::new(ctx.up.clone())
+                .json(&paragraph_request(params))
+                .await
+                .map(paragraph_page);
         }
 
         let body = book_review_body(&BookReviewParams {
@@ -917,4 +1010,53 @@ pub fn register(s: &mut Server) {
     s.add_route("book_comments_legacy", handle_book_comments_legacy);
     s.add_route("comment_replies", handle_comment_replies);
     s.add_route("chapter_summary", handle_chapter_summary);
+}
+
+#[cfg(test)]
+mod paragraph_tests {
+    use super::*;
+
+    #[test]
+    fn paragraph_request_preserves_anchor_and_offset() {
+        let mut p = Params::parse("group_id=chapter&book_id=book&item_version=v1&para_index=0");
+        for offset in ["0", "20"] {
+            let req = paragraph_request(&p);
+            assert_eq!(req.path, "/reading/ugc/idea/comment_list/v/");
+            let q = Params::from_pairs(req.params);
+            assert_eq!(q.get_str("item_id"), "chapter");
+            assert_eq!(q.get_str("book_id"), "book");
+            assert_eq!(q.get_str("item_version"), "v1");
+            assert_eq!(q.get_str("para_index"), "0");
+            assert_eq!(q.get_str("offset"), offset);
+            p.set("cursor", "20".to_string());
+        }
+    }
+
+    #[test]
+    fn maps_comments_and_preserves_failures() {
+        let error = json!({"Code": 110001, "Message": "error"});
+        assert_eq!(paragraph_page(error.clone()), error);
+        let page = paragraph_page(json!({"code":0,"data":{
+            "count":93,"has_more":true,"next_offset":20,
+            "comments":[{"comment_id":"123","text":"hello","reply_count":5,
+            "image_url":["https://a/img~small","https://b/img~large","https://a/other"],
+            "user_info":{"user_name":"reader","is_author":true}}]
+        }}));
+        let data = &page["data"];
+        assert_eq!(
+            data["common_list_info"],
+            json!({"total":93,"has_more":true,"cursor":20})
+        );
+        let row = &data["data_list"][0]["comment"];
+        assert_eq!(row["comment_id"], "123");
+        assert_eq!(row["stat"]["reply_count"], 5);
+        assert_eq!(
+            row["common"]["user_info"]["base_info"]["user_name"],
+            "reader"
+        );
+        assert_eq!(
+            row["common"]["content"]["image_data_list"]["image_data"],
+            json!(["https://a/img~small", "https://a/other"])
+        );
+    }
 }

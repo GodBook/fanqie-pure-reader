@@ -271,6 +271,9 @@ class _ReaderIdeasSheetState extends State<ReaderIdeasSheet> {
       if (!mounted) return;
       setState(() {
         _page = page;
+        // A nonzero bubble and an empty first page disagree. Let the reader
+        // retry without closing the sheet or losing the paragraph anchor.
+        _failed = paragraph.count > 0 && page.comments.isEmpty;
         _loading = false;
       });
       unawaited(_settleAfterScroll());
